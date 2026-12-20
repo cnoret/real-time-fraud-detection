@@ -7,7 +7,7 @@
 ![Airflow](https://img.shields.io/badge/Apache%20Airflow-3.0-017CEE?logo=apacheairflow&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.7-F7931E?logo=scikitlearn&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 **An orchestrated, tested pipeline scores a live stream of card payments, stores every decision next to its ground truth in PostgreSQL, and monitors it: on six months of transactions it never saw, the model catches 80% of frauds and 85% of its alerts are real (F1 0.82).**
 
