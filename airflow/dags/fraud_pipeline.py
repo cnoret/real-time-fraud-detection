@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Sequence
 
@@ -290,8 +291,15 @@ def predict_batch(
     return preds
 
 
-def wait_until_healthy(base: str, attempts: int = 6, delay: float = 20.0) -> bool:
-    """Wake a sleeping free-tier service up by polling `/health`."""
+def wait_until_healthy(
+    base: str, attempts: int = 6, delay: float = 20.0, max_wait: float | None = None
+) -> bool:
+    """Wake a sleeping free-tier service up by polling `/health`.
+
+    Stops after `attempts` polls, or earlier once `max_wait` seconds have passed
+    (no new poll starts past that budget).
+    """
+    started = time.monotonic()
     for i in range(1, attempts + 1):
         try:
             r = requests.get(_url(base, "/health"), timeout=REQUEST_TIMEOUT)
@@ -300,9 +308,28 @@ def wait_until_healthy(base: str, attempts: int = 6, delay: float = 20.0) -> boo
             log.info("%s/health answered %s (attempt %d/%d)", base, r.status_code, i, attempts)
         except requests.RequestException as e:
             log.info("%s not reachable yet (%s, attempt %d/%d)", base, e, i, attempts)
-        if i < attempts:
-            time.sleep(delay)
+        if i == attempts:
+            break
+        if max_wait is not None and time.monotonic() - started + delay >= max_wait:
+            log.info("%s still asleep after %.0f s, giving up", base, time.monotonic() - started)
+            break
+        time.sleep(delay)
     return False
+
+
+def wake_all(bases: Sequence[str], max_wait: float, delay: float = 20.0) -> list[str]:
+    """Wake several services at the same time; return the ones still asleep after `max_wait` s.
+
+    Free Render services cold-start independently, so polling them in parallel means
+    a slow one does not eat into the other's budget.
+    """
+    attempts = max(1, int(max_wait // delay) + 1)
+    with ThreadPoolExecutor(max_workers=len(bases)) as pool:
+        awake = list(pool.map(
+            lambda b: wait_until_healthy(b, attempts=attempts, delay=delay, max_wait=max_wait),
+            bases,
+        ))
+    return [b for b, ok in zip(bases, awake) if not ok]
 
 
 # ── I/O: database ─────────────────────────────────────────────────────────────

@@ -25,7 +25,8 @@ permissions:
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Wake-up budget is 15 min (scripts/score_batch.py), plus setup and scoring.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
