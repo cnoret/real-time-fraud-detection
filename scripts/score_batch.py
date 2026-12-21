@@ -31,14 +31,22 @@ import fraud_pipeline as fp  # noqa: E402
 
 log = logging.getLogger("score_batch")
 
+# Free Render services usually cold-start in under a minute, but have been seen
+# taking ~11 minutes: give both APIs, woken in parallel, up to 15 minutes.
+WAKE_BUDGET_S = 15 * 60
+
 
 def run(
     n: int, transactions_api: str, model_api: str, db_uri: str | None, connect=None
 ) -> int:
     """Run one batch; returns the number of rows written (0 when db_uri is None)."""
-    for name, base in (("Transactions API", transactions_api), ("Model API", model_api)):
-        if not fp.wait_until_healthy(base):
-            raise RuntimeError(f"{name} ({base}) did not wake up")
+    names = {transactions_api: "Transactions API", model_api: "Model API"}
+    asleep = fp.wake_all(list(names), max_wait=WAKE_BUDGET_S)
+    if asleep:
+        raise RuntimeError(
+            ", ".join(f"{names[b]} ({b})" for b in asleep)
+            + f" did not wake up within {WAKE_BUDGET_S // 60} min"
+        )
 
     txs = fp.fetch_transactions(transactions_api, n=n)
     log.info("Fetched %d transactions", len(txs))

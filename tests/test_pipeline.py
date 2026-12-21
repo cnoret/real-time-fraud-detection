@@ -165,6 +165,23 @@ class TestApiCalls:
              patch.object(fp.time, "sleep"):
             assert fp.wait_until_healthy("http://svc", attempts=2, delay=0) is False
 
+    def test_wait_until_healthy_stops_at_time_budget(self):
+        clock = iter([0, 50, 100, 150, 200])
+        with patch.object(fp.requests, "get", side_effect=requests.Timeout("slow")) as get, \
+             patch.object(fp.time, "sleep"), \
+             patch.object(fp.time, "monotonic", side_effect=lambda: next(clock)):
+            assert fp.wait_until_healthy("http://svc", attempts=99, delay=20, max_wait=100) is False
+        assert get.call_count == 2  # third poll would start past the 100 s budget
+
+    def test_wake_all_polls_in_parallel_and_reports_sleepers(self):
+        def health(url, timeout):
+            if "model" in url:
+                raise requests.Timeout("cold")
+            return _response({})
+        with patch.object(fp.requests, "get", side_effect=health), \
+             patch.object(fp.time, "sleep"):
+            assert fp.wake_all(["http://tx", "http://model"], max_wait=40, delay=20) == ["http://model"]
+
 
 # ── Database ──────────────────────────────────────────────────────────────────
 class TestStoreRows:
@@ -218,8 +235,8 @@ class TestScoreBatch:
         conn.close.assert_called_once()
 
     def test_run_fails_when_api_never_wakes(self, sb):
-        with patch.object(fp, "wait_until_healthy", return_value=False):
-            with pytest.raises(RuntimeError, match="did not wake up"):
+        with patch.object(fp, "wake_all", return_value=["http://model"]):
+            with pytest.raises(RuntimeError, match=r"Model API \(http://model\) did not wake up"):
                 sb.run(1, "http://tx", "http://model", "postgresql://x", connect=MagicMock())
 
     def test_main_requires_db_uri(self, sb, monkeypatch):
