@@ -1,5 +1,5 @@
 """
-Fraud Transactions API — a self-hosted stream of card payments.
+Fraud Transactions API: a self-hosted stream of card payments.
 
 Replays a fixed holdout sample of the simulated "Sparkov" dataset
 (fraudTest.csv) as if the payments were happening right now.
@@ -110,7 +110,7 @@ def _to_records(df: pd.DataFrame) -> list[dict[str, Any]]:
 @app.get("/")
 def root() -> dict[str, Any]:
     return {
-        "message": "Fraud Transactions API — replaying card payments in real time",
+        "message": "Fraud Transactions API",
         "docs": "/docs",
         "endpoints": ["/health", "/v1/transactions", "/v1/labels", "/current-transactions"],
     }

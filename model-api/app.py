@@ -114,7 +114,7 @@ def _response(probability: float, data: Dict[str, Any], threshold: Optional[str]
 
 @app.get("/")
 def root():
-    return {"message": "Fraud Detection API - Ready to detect fraud!", "docs": "/docs"}
+    return {"message": "Fraud Detection Model API", "docs": "/docs"}
 
 
 @app.get("/health")

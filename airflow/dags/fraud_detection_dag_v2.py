@@ -1,11 +1,4 @@
-"""
-Fraud Detection MVP (Airflow 3)
-Graph-friendly DAG with clear task bubbles:
-- Ingestion: fetch a transaction from our own Transactions API
-- Labeling: fetch its ground truth (is_fraud), served separately
-- Inference: prepare payload + call the model API
-- Persistence: store result into NeonDB
-"""
+"""Airflow DAG: fetch a card payment, score it, store the result in Neon (see DOC_MD)."""
 
 from __future__ import annotations
 import logging
@@ -35,37 +28,20 @@ TRANSACTIONS_API_DEFAULT = fp.TRANSACTIONS_API_DEFAULT
 MODEL_API_DEFAULT = fp.MODEL_API_DEFAULT
 
 DOC_MD = """
-# Fraud Detection MVP
+Scores one card payment per run and stores the decision next to its true label.
 
-**Flow**
-1. **Ingestion** – fetch a live transaction from our Transactions API.
-2. **Labeling** – fetch its ground truth (`is_fraud`), never sent to the model.
-3. **Inference** – prepare payload (schema align + timestamp fix) then call the **model API**.
-4. **Persistence** – store results into **NeonDB**.
+1. **ingestion**: fetch a transaction from the Transactions API.
+2. **labeling**: fetch its true label (`is_fraud`). It is never sent to the model.
+3. **inference**: keep the model's input fields and call the model API.
+4. **persistence**: upsert the result into `fraud_transactions` (Neon).
 
-**Key Vars**
-- `TRANSACTIONS_API`, `MODEL_API`, `NEON_DB_URI` (Airflow Variables)
+Labeling and inference run in parallel. The table is created and migrated by
+`SCHEMA_SQL` in `fraud_pipeline.py`.
 
-**Table**
-```sql
-CREATE TABLE IF NOT EXISTS fraud_transactions (
-  transaction_id TEXT PRIMARY KEY,
-  amount         DOUBLE PRECISION,
-  merchant       TEXT,
-  fraud_probability DOUBLE PRECISION,
-  prediction     INTEGER,
-  is_fraud       INTEGER,          -- ground truth, NULL if unknown
-  event_time     TIMESTAMPTZ,      -- emission time from the source API
-  model_version  TEXT,             -- model release that scored the row
-  decision_threshold DOUBLE PRECISION, -- threshold behind `prediction`
-  inserted_at    TIMESTAMPTZ DEFAULT NOW()
-);
-```
+Airflow Variables: `NEON_DB_URI` (required), `TRANSACTIONS_API` and `MODEL_API`
+(optional, default to the Render deployments).
 """
 
-
-
-# ── DAG ───────────────────────────────────────────────────────────────────────
 
 @dag(
     dag_id="automatic_fraud_detection",
@@ -78,15 +54,13 @@ CREATE TABLE IF NOT EXISTS fraud_transactions (
         "retries": 1,
         "retry_delay": timedelta(minutes=2),
     },
-    tags=["fraud", "mvp", "graph"],
+    tags=["fraud"],
     doc_md=DOC_MD,
 )
 def automatic_fraud_detection():
-    """Orchestrate fetch → prepare → predict → store pipeline."""
     start = EmptyOperator(task_id="start")
     end = EmptyOperator(task_id="end")
 
-    # ── Ingestion ─────────────────────────────────────────────────────────────
     with TaskGroup(group_id="ingestion", tooltip="Fetch a transaction from the Transactions API") as ingestion:
 
         @task(task_id="fetch_transaction")
@@ -100,7 +74,6 @@ def automatic_fraud_detection():
 
         tx_dict = fetch_transaction()
 
-    # ── Labeling ──────────────────────────────────────────────────────────────
     with TaskGroup(group_id="labeling", tooltip="Fetch the ground truth label") as labeling:
 
         @task(task_id="fetch_ground_truth")
@@ -115,19 +88,17 @@ def automatic_fraud_detection():
 
         label = fetch_ground_truth(tx_dict)
 
-    # ── Inference ─────────────────────────────────────────────────────────────
     with TaskGroup(group_id="inference", tooltip="Prepare payload and predict") as inference:
 
         @task(task_id="prepare_payload")
         def prepare_payload(transaction: Dict[str, Any]) -> Dict[str, Any]:
-            """Align fields with model schema; fix timestamps; fill defaults."""
+            """Keep the model's input fields; a missing one is sent as null."""
             base = Variable.get("MODEL_API", default_var=MODEL_API_DEFAULT)
             expected_columns = fp.fetch_expected_columns(base)
             return fp.prepare_payload(transaction, expected_columns)
 
         @task(task_id="predict_fraud")
         def predict_fraud(payload: Dict[str, Any]) -> Dict[str, Any]:
-            """Call the model API and return prediction + prob."""
             base = Variable.get("MODEL_API", default_var=MODEL_API_DEFAULT)
             logging.info("Calling model endpoint %s…", base)
             result = fp.predict(base, payload)
@@ -139,7 +110,6 @@ def automatic_fraud_detection():
         prepared = prepare_payload(tx_dict)
         pred_out = predict_fraud(prepared)
 
-    # ── Persistence ───────────────────────────────────────────────────────────
     with TaskGroup(group_id="persistence", tooltip="Store results into NeonDB") as persistence:
 
         @task(task_id="store_in_neon")
