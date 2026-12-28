@@ -11,31 +11,32 @@ LEVEL_COLORS = {"ok": "#6FCF97", "warn": "#F0A060", "down": "#E5737A", "empty": 
 
 CSS = """
 <style>
-[data-testid="stMainBlockContainer"] { padding-top: 2.2rem; max-width: 1400px; }
-.nc-sub { color: #9EA1AC; margin: -0.6rem 0 1.2rem; }
-.nc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 1rem; }
-.nc-tile { background: #15171D; border: 1px solid #23262F; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+[data-testid="stMainBlockContainer"] { padding-top: 2rem; max-width: 1400px; }
+[data-testid="stMainBlockContainer"] h1 { font-size: 2rem; font-weight: 500; letter-spacing: 0; }
+.nc-sub { color: #9EA1AC; margin: -0.5rem 0 1rem; font-size: 0.875rem; }
+.nc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.nc-tile { background: #15171D; border: 1px solid #23262F; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
 .nc-tile.warn { border-color: #3A2F22; }
 .nc-tile.down { border-color: #44262A; }
-.nc-label { display: flex; align-items: center; gap: 8px; color: #9EA1AC; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.nc-label { display: flex; align-items: center; gap: 8px; color: #9EA1AC; font-size: 0.8125rem; }
 .nc-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.nc-value { font-size: 1.25rem; font-weight: 600; color: #E7E7EB; }
+.nc-value { font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; color: #E7E7EB; }
 .nc-detail { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: #9EA1AC; }
-.nc-feed { list-style: none; margin: 0; padding: 0; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; }
-.nc-feed li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 68px 36px; gap: 10px; padding: 8px 0; border-bottom: 1px solid #20232C; }
+ul.nc-feed { list-style: none; margin: 0 !important; padding: 0 !important; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; }
+.nc-feed li { display: grid; grid-template-columns: 40px minmax(0, 1fr) 68px 36px; gap: 12px; margin: 0; padding: 8px 0; border-bottom: 1px solid #20232C; }
 .nc-feed li:last-child { border-bottom: 0; }
 .nc-feed .t { color: #9EA1AC; }
 .nc-feed .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-feed .r { text-align: right; }
 .nc-feed .hot { color: #F0A060; font-weight: 500; }
-.nc-meter { display: grid; grid-template-columns: 84px minmax(0, 1fr) 64px; gap: 12px; align-items: center; margin: 6px 0 10px; }
+.nc-meter { display: grid; grid-template-columns: 84px minmax(0, 1fr) 64px; gap: 12px; align-items: center; margin: 8px 0; font-size: 0.875rem; }
 .nc-meter .bar { height: 8px; background: #20232C; border-radius: 4px; }
 .nc-meter .fill { height: 8px; background: #C9BBF5; border-radius: 4px; }
 .nc-meter .v { font-family: 'IBM Plex Mono', monospace; text-align: right; }
 .nc-meter .k { color: #A9ACB7; }
 .nc-note { color: #9EA1AC; font-size: 0.8rem; }
-.nc-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 14px; }
-.nc-brand span { font-weight: 600; font-size: 1.2rem; color: #E7E7EB; letter-spacing: 0.01em; }
+.nc-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 12px; }
+.nc-brand span { font-weight: 600; font-size: 1.2rem; color: #E7E7EB; }
 </style>
 """
 
@@ -68,14 +69,17 @@ def header(title: str, subtitle: str) -> None:
 
 
 def tiles(items: list[dict]) -> None:
-    """items: dicts with label, value, detail, level ("ok" | "warn" | "down" | "empty")."""
+    """items: dicts with label, value, detail, and level ("ok" | "warn" | "down" | "empty") for a status.
+
+    Only a tile with a level gets a status dot; plain counts have none.
+    """
     parts = []
     for it in items:
-        level = it.get("level", "ok")
-        color = LEVEL_COLORS.get(level, LEVEL_COLORS["empty"])
+        level = it.get("level")
+        dot = f'<span class="nc-dot" style="background:{LEVEL_COLORS[level]}"></span>' if level else ""
         parts.append(
-            f'<div class="nc-tile {escape(level)}">'
-            f'<span class="nc-label"><span class="nc-dot" style="background:{color}"></span>{escape(it["label"])}</span>'
+            f'<div class="nc-tile {level or ""}">'
+            f'<span class="nc-label">{dot}{escape(it["label"])}</span>'
             f'<span class="nc-value">{escape(it["value"])}</span>'
             f'<span class="nc-detail">{escape(it["detail"])}</span>'
             "</div>"
