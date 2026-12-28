@@ -192,7 +192,7 @@ def model_performance() -> None:
             return None
         return f"{(live - ref) * 100:+.1f} pts vs offline"
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3, c4 = st.container(key="model-metrics").columns(4)
     c1.metric(
         "Recall", ui.pct(conf.recall), delta(conf.recall, "recall"),
         help="Share of actual frauds the model flagged.", border=True,

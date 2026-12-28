@@ -17,7 +17,7 @@ TRANSACTION_COLUMNS = [
     "prediction", "is_fraud", "event_time", "inserted_at",
 ]
 # Added by a later pipeline migration: selected only once they exist.
-OPTIONAL_COLUMNS = ["model_version", "decision_threshold"]
+OPTIONAL_COLUMNS = ["model_version", "decision_threshold", "updated_at"]
 
 
 def db_uri() -> str | None:
@@ -77,7 +77,7 @@ def load_transactions(since: datetime | None) -> pd.DataFrame:
         df[col] = pd.to_numeric(df[col].map(_to_float), errors="coerce").astype(float)
     for col in ("prediction", "is_fraud"):
         df[col] = pd.to_numeric(df[col], errors="coerce").astype("Int64")
-    for col in ("event_time", "inserted_at"):
+    for col in ("event_time", "inserted_at", "updated_at"):
         df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
     return df
 

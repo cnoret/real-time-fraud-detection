@@ -175,6 +175,13 @@ def test_ingestion_lag(sample):
     assert metrics.ingestion_lag(sample) == timedelta(seconds=30)
 
 
+def test_ingestion_lag_of_a_replay_uses_the_last_write(sample):
+    # A replay moves event_time and updated_at to now; inserted_at stays at the first write.
+    replayed_at = NOW + timedelta(days=2)
+    df = sample.assign(event_time=replayed_at, updated_at=replayed_at + timedelta(seconds=8))
+    assert metrics.ingestion_lag(df) == timedelta(seconds=8)
+
+
 # ── Data quality rules ────────────────────────────────────────────────────────
 
 def _check(rule, bound, severity="fail", unit="rows"):
