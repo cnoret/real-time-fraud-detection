@@ -9,7 +9,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**An orchestrated, tested pipeline scores a live stream of card payments, stores every decision next to its ground truth in PostgreSQL, and monitors it: on six months of transactions it never saw, the model catches 80% of frauds and 85% of its alerts are real (F1 0.82).**
+**An hourly pipeline scores card payments and stores each decision next to its true label in PostgreSQL: on six months of transactions it never saw, the model catches 80% of frauds, and 85% of its alerts are real (F1 0.82).**
 
 **Data:** 1.85 M simulated card transactions (Sparkov) · trained on 1,296,675 (Jan 2019 to Jun 2020, 7,506 frauds) · evaluated on the 555,719 that follow (Jun to Dec 2020, 2,145 frauds, 0.39%) · 50,000 of those replayed as the live stream
 
@@ -67,12 +67,12 @@ All hosting runs on free tiers.
 | Component | Folder | Role |
 |---|---|---|
 | Transactions API | [`transactions-api/`](transactions-api/) | Replays a fixed 50,000-transaction holdout (195 frauds) as if payments were arriving now. The `is_fraud` label is served by a separate endpoint so it can never leak into the model's features. Live at [fraud-transactions-api.onrender.com](https://fraud-transactions-api.onrender.com/docs). |
-| Airflow DAG | [`airflow/dags/fraud_detection_dag_v2.py`](airflow/dags/fraud_detection_dag_v2.py) | Runs every minute: `ingestion` → `labeling` → `inference` → `persistence`. Rejects a payload that contains the label, sends the model only its ten input fields, and upserts the result on `transaction_id`. Meant for local runs: on the free Render services, use the hourly scheduled run instead. |
+| Airflow DAG | [`airflow/dags/fraud_detection_dag_v2.py`](airflow/dags/fraud_detection_dag_v2.py) | Runs every minute: `ingestion`, then `labeling` and `inference` in parallel, then `persistence`. Rejects a payload that contains the label, sends the model only its ten input fields, and upserts the result on `transaction_id`. Meant for local runs: on the free Render services, use the hourly scheduled run instead. |
 | Scheduled run | [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml), [`scripts/score_batch.py`](scripts/score_batch.py) | Same steps as the DAG, reused from [`fraud_pipeline.py`](airflow/dags/fraud_pipeline.py), on a GitHub Actions cron: every hour it wakes both APIs, scores a batch of 30 transactions (`/predict/batch`) and upserts them. Hourly keeps the two free Render services well under their 750 free instance-hours a month. |
 | Training | [`training/train.py`](training/train.py) | Reproducible training and evaluation (protocol above). Writes the model and its [model card](model-api/model_card.json): data fingerprints, thresholds, metrics. |
 | Model API | [`model-api/`](model-api/) | Serves the scikit-learn pipeline (`/predict`, `/predict/batch`, `/thresholds`, `/model`). The model file (0.5 MB) is versioned as a [GitHub Release](https://github.com/cnoret/real-time-fraud-detection/releases/tag/model-v2.0.0) and downloaded at build time; the build fails if its hash does not match the model card. Live at [fraud-model-api.onrender.com](https://fraud-model-api.onrender.com/docs). |
 | Database | Neon (PostgreSQL) | Table `fraud_transactions`: amount, merchant, fraud probability, prediction, ground truth, event time, and the model version and threshold behind each decision. |
-| Dashboard | [`dashboard/src/`](dashboard/src/) | Dark multipage monitoring console (Streamlit + Altair): pipeline freshness and status, live precision, recall, F1 and ROC AUC against `is_fraud`, compared with the offline figures at the same threshold, with a threshold explorer and a model version selector, ingestion batches, SQL data quality checks ([`quality.py`](dashboard/src/quality.py)), and a filterable transaction table with CSV export. |
+| Dashboard | [`dashboard/src/`](dashboard/src/) | Streamlit and Altair app with five pages: overview, model performance (live metrics against the offline ones, with an adjustable threshold), pipeline runs, SQL data quality checks ([`quality.py`](dashboard/src/quality.py)), and a filterable transaction table with CSV export. |
 
 Both Render services sleep after 15 minutes without traffic and take about a minute to wake up.
 
