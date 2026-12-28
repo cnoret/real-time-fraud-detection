@@ -2,8 +2,8 @@
 
 Every function takes a DataFrame shaped like `fraud_transactions`:
 transaction_id, amount, merchant, fraud_probability, prediction, is_fraud,
-event_time, inserted_at (timestamps tz-aware, UTC), model_version,
-decision_threshold.
+event_time, inserted_at, updated_at (timestamps tz-aware, UTC; updated_at is set
+when a replay rewrites the row), model_version, decision_threshold.
 """
 
 from __future__ import annotations
@@ -223,10 +223,17 @@ def batches(df: pd.DataFrame, gap: timedelta = timedelta(minutes=5)) -> pd.DataF
 
 
 def ingestion_lag(df: pd.DataFrame) -> timedelta | None:
-    """Median delay between a transaction's emission (event_time) and its insert."""
+    """Median delay between a transaction's emission (event_time) and its last write.
+
+    A replayed transaction gets a new event_time and updated_at but keeps its
+    first inserted_at, so the last write is updated_at when it is set.
+    """
     if df.empty or df["event_time"].isna().all():
         return None
-    lag = (df["inserted_at"] - df["event_time"]).dropna()
+    written = df["inserted_at"]
+    if "updated_at" in df.columns:
+        written = df["updated_at"].fillna(written)
+    lag = (written - df["event_time"]).dropna()
     return None if lag.empty else lag.median().to_pytimedelta()
 
 

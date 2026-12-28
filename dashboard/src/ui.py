@@ -34,6 +34,19 @@ ul.nc-feed { list-style: none; margin: 0 !important; padding: 0 !important; font
 .nc-meter .fill { height: 8px; background: #C9BBF5; border-radius: 4px; }
 .nc-meter .v { font-family: 'IBM Plex Mono', monospace; text-align: right; }
 .nc-meter .k { color: #A9ACB7; }
+/* Narrow panel: drop the time (one batch shares it) to keep the merchant readable. */
+.nc-feed-box { container-type: inline-size; }
+@container (max-width: 300px) {
+  .nc-feed li { grid-template-columns: minmax(0, 1fr) 68px 36px; }
+  .nc-feed .t:first-child { display: none; }
+}
+/* Small laptops: tiles and metrics two by two, so no figure is cut. */
+@media (min-width: 641px) and (max-width: 1300px) {
+  [data-testid="stMainBlockContainer"] { padding-left: 2rem; padding-right: 2rem; }
+  .nc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-key-model-metrics [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  .st-key-model-metrics [data-testid="stColumn"] { flex: 1 1 calc(50% - 1rem); min-width: calc(50% - 1rem); }
+}
 .nc-note { color: #9EA1AC; font-size: 0.8rem; }
 .nc-brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 12px; }
 .nc-brand span { font-weight: 600; font-size: 1.2rem; color: #E7E7EB; }
@@ -100,7 +113,7 @@ def feed(rows: list[dict], hot_from: float) -> None:
             f'<span class="{cls}">{r["probability"]:.2f}</span>'
             "</li>"
         )
-    st.html(f'<ul class="nc-feed">{"".join(items)}</ul>')
+    st.html(f'<div class="nc-feed-box"><ul class="nc-feed">{"".join(items)}</ul></div>')
 
 
 def meters(items: list[tuple[str, float | None, str]]) -> None:

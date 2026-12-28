@@ -104,10 +104,10 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="No event from the future",
-        description="No transaction is emitted after it was stored",
+        description="No transaction is emitted after it was last written (a replay updates its row)",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
-            "WHERE event_time > inserted_at + INTERVAL '5 minutes'"
+            "WHERE event_time > COALESCE(updated_at, inserted_at) + INTERVAL '5 minutes'"
         ),
         rule="eq",
         bound=0,
