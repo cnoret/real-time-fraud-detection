@@ -66,7 +66,7 @@ def _freshness_tile(overall: dict) -> dict:
     return {
         "label": "Ingestion",
         "value": f"{FRESHNESS_WORDS[f.level]} · {metrics.format_age(f.age)}",
-        "detail": "no insert yet" if last is None else f"last insert {last:%d %b %H:%M} UTC",
+        "detail": "no insert yet" if last is None else f"last {last:%d %b %H:%M} UTC",
         "level": f.level,
     }
 
@@ -94,7 +94,7 @@ def _section(title: str) -> None:
 # ── Pages ─────────────────────────────────────────────────────────────────────
 
 def overview() -> None:
-    ui.header("Overview", "Card transactions scored by an hourly pipeline · Transactions API → Model API → Neon PostgreSQL")
+    ui.header("Overview", "Card payments scored every hour, each decision checked against its true label")
     overall, df, label = _context()
     if df.empty and _empty_window(overall, label):
         return
@@ -109,12 +109,11 @@ def overview() -> None:
             "label": "Alerts",
             "value": f"{alerts:,} raised",
             "detail": f"{ui.pct(alerts / len(df))} of {len(df):,} scored · {label}",
-            "level": "ok",
         },
         {
             "label": "Labels",
             "value": f"{ui.pct(coverage, 0)} joined",
-            "detail": f"is_fraud known for {conf.labelled:,} rows",
+            "detail": f"{conf.labelled:,} labelled rows",
             "level": "ok" if (coverage or 0) >= 0.95 else "warn",
         },
         {
@@ -125,14 +124,14 @@ def overview() -> None:
         },
     ])
 
-    left, right = st.columns([1.6, 1], gap="medium")
-    with left, st.container(border=True):
+    left, right = st.columns([1.6, 1], gap="small")
+    with left, st.container(border=True, height="stretch"):
         _section("Transactions per hour, last 48 h · orange dots are alerts")
         start = max(df["inserted_at"].min(), overall["now"] - timedelta(hours=48))
         recent = df[df["inserted_at"] >= start]
         hourly = metrics.hourly_volume(recent, start, overall["now"])
-        st.altair_chart(charts.hourly_volume(hourly), theme=None, width="stretch")
-    with right, st.container(border=True):
+        st.altair_chart(charts.hourly_volume(hourly).properties(height=340), theme=None, width="stretch")
+    with right, st.container(border=True, height="stretch"):
         _section(f"Latest transactions · {df['inserted_at'].iloc[0]:%d %b} UTC")
         latest = df.head(9)
         ui.feed(
@@ -148,8 +147,8 @@ def overview() -> None:
             hot_from=_threshold(df),
         )
 
-    left, right = st.columns([1, 2], gap="medium")
-    with left, st.container(border=True):
+    left, right = st.columns([1, 2], gap="small")
+    with left, st.container(border=True, height="stretch"):
         _section("Model vs ground truth")
         ui.meters([
             ("Recall", conf.recall, ui.pct(conf.recall)),
@@ -157,10 +156,10 @@ def overview() -> None:
             ("F1", conf.f1, "n/a" if conf.f1 is None else f"{conf.f1:.2f}"),
         ])
         st.altair_chart(charts.confusion_matrix(conf), theme=None, width="stretch")
-        st.caption(f"Stored decisions of {_model()}, threshold {_threshold(df):.2f}, on {conf.labelled:,} labelled rows.")
-    with right, st.container(border=True):
+        st.caption(f"Stored decisions of {_model()}, threshold {_threshold(df):.2f}, on {conf.labelled:,} labelled rows")
+    with right, st.container(border=True, height="stretch"):
         _section("Recent ingestion batches")
-        _batches_table(metrics.batches(df).head(8))
+        _batches_table(metrics.batches(df).head(10))
 
 
 def model_performance() -> None:
@@ -224,15 +223,15 @@ def model_performance() -> None:
     if frauds < 10:
         st.warning(f"Only {frauds} labelled frauds in this window: these rates are noisy. Pick a wider window.")
 
-    left, right = st.columns([1, 1.4], gap="medium")
-    with left, st.container(border=True):
+    left, right = st.columns([1, 1.4], gap="small")
+    with left, st.container(border=True, height="stretch"):
         _section(f"Confusion matrix · threshold {threshold:.2f}")
         st.altair_chart(charts.confusion_matrix(conf), theme=None, width="stretch")
         st.html(
             f'<p class="nc-note">{conf.tp + conf.fp:,} alerts for {frauds:,} actual frauds '
-            f"among {conf.labelled:,} labelled transactions.</p>"
+            f"among {conf.labelled:,} labelled transactions</p>"
         )
-    with right, st.container(border=True):
+    with right, st.container(border=True, height="stretch"):
         _section("Precision, recall and F1 by threshold")
         st.altair_chart(charts.threshold_curve(metrics.threshold_curve(df), threshold), theme=None, width="stretch")
 
@@ -244,7 +243,7 @@ def model_performance() -> None:
                 f"Offline reference for {metrics.CURRENT_MODEL} (fraudTest.csv, never seen in training, "
                 f"threshold {metrics.OFFLINE_THRESHOLD:.2f}): precision {off['precision']:.0%}, "
                 f"recall {off['recall']:.0%}, F1 {off['f1']:.2f}, ROC AUC {off['roc_auc']:.3f}, "
-                f"PR AUC {off['pr_auc']:.2f}."
+                f"PR AUC {off['pr_auc']:.2f}"
             )
 
 
@@ -257,9 +256,9 @@ def pipeline_runs() -> None:
     lag = metrics.ingestion_lag(df)
     ui.tiles([
         _freshness_tile(overall),
-        {"label": "Rows", "value": f"{len(df):,} scored", "detail": f"{overall['total']:,} in the table", "level": "ok"},
-        {"label": "Batches", "value": f"{len(runs):,} runs", "detail": f"{label} · median {runs['rows'].median():.0f} rows", "level": "ok"},
-        {"label": "Ingestion lag", "value": metrics.format_age(lag), "detail": "median, event_time to insert", "level": "ok"},
+        {"label": "Rows", "value": f"{len(df):,} scored", "detail": f"{overall['total']:,} in the table"},
+        {"label": "Batches", "value": f"{len(runs):,} runs", "detail": f"{label} · median {runs['rows'].median():.0f} rows"},
+        {"label": "Ingestion lag", "value": metrics.format_age(lag), "detail": "median, event to insert"},
     ])
     hourly = metrics.hourly_volume(df, df["inserted_at"].min(), overall["now"])
     with st.container(border=True):

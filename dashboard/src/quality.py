@@ -23,7 +23,7 @@ class Check:
 CHECKS: list[Check] = [
     Check(
         name="Unique transaction ids",
-        description="Each transaction is stored once (the pipeline upserts on transaction_id).",
+        description="Each transaction is stored once (the pipeline upserts on transaction_id)",
         sql="SELECT COUNT(*) - COUNT(DISTINCT transaction_id) FROM fraud_transactions",
         rule="eq",
         bound=0,
@@ -31,7 +31,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Probability within [0, 1]",
-        description="Every stored score is a valid probability.",
+        description="Every stored score is a valid probability",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
             "WHERE fraud_probability IS NULL OR fraud_probability NOT BETWEEN 0 AND 1"
@@ -41,7 +41,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Binary prediction",
-        description="The model decision is always 0 or 1.",
+        description="The model decision is always 0 or 1",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
             "WHERE prediction IS NULL OR prediction NOT IN (0, 1)"
@@ -51,7 +51,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Valid amount and merchant",
-        description="No missing merchant, no missing or negative amount.",
+        description="No missing merchant, no missing or negative amount",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
             "WHERE amount IS NULL OR amount < 0 OR merchant IS NULL OR merchant = ''"
@@ -61,7 +61,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Label coverage, last 7 days",
-        description="Share of recent rows whose ground truth (is_fraud) is known.",
+        description="Share of recent rows whose ground truth (is_fraud) is known",
         sql=(
             "SELECT COALESCE(100.0 * COUNT(is_fraud) / NULLIF(COUNT(*), 0), 100) "
             "FROM fraud_transactions WHERE inserted_at > NOW() - INTERVAL '7 days'"
@@ -73,7 +73,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Fresh data",
-        description="Minutes since the latest insert (the pipeline runs hourly).",
+        description="Minutes since the latest insert (the pipeline runs hourly)",
         sql="SELECT EXTRACT(EPOCH FROM NOW() - MAX(inserted_at)) / 60 FROM fraud_transactions",
         rule="lte",
         bound=90,
@@ -81,7 +81,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Hourly runs, last 24 h",
-        description="Distinct hours with at least one insert (GitHub may skip a busy slot).",
+        description="Distinct hours with at least one insert (GitHub may skip a busy slot)",
         sql=(
             "SELECT COUNT(DISTINCT date_trunc('hour', inserted_at)) FROM fraud_transactions "
             "WHERE inserted_at > NOW() - INTERVAL '24 hours'"
@@ -93,7 +93,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="Model version recorded, last 24 h",
-        description="Every recent row names the model release that scored it.",
+        description="Every recent row names the model release that scored it",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
             "WHERE inserted_at > NOW() - INTERVAL '24 hours' AND model_version IS NULL"
@@ -104,7 +104,7 @@ CHECKS: list[Check] = [
     ),
     Check(
         name="No event from the future",
-        description="No transaction is emitted after it was stored.",
+        description="No transaction is emitted after it was stored",
         sql=(
             "SELECT COUNT(*) FROM fraud_transactions "
             "WHERE event_time > inserted_at + INTERVAL '5 minutes'"
@@ -141,6 +141,6 @@ def format_value(check: Check, value: float | None) -> str:
 
 
 def expectation(check: Check) -> str:
-    sign = {"eq": "=", "lte": "≤", "gte": "≥"}[check.rule]
+    sign = {"eq": "", "lte": "≤ ", "gte": "≥ "}[check.rule]
     bound = f"{check.bound:g}"
-    return f"{sign} {bound}%" if check.unit == "%" else f"{sign} {bound} {check.unit}"
+    return f"{sign}{bound}%" if check.unit == "%" else f"{sign}{bound} {check.unit}"
